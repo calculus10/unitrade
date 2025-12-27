@@ -1,0 +1,55 @@
+steps:
+  # Build the container image
+  - name: 'gcr.io/cloud-builders/docker'
+    args: ['build', '-t', 'gcr.io/$PROJECT_ID/unitrade-backend:$SHORT_SHA', '-t', 'gcr.io/$PROJECT_ID/unitrade-backend:latest', '.']
+  
+  # Push the container image to Container Registry
+  - name: 'gcr.io/cloud-builders/docker'
+    args: ['push', 'gcr.io/$PROJECT_ID/unitrade-backend:$SHORT_SHA']
+  
+  - name: 'gcr.io/cloud-builders/docker'
+    args: ['push', 'gcr.io/$PROJECT_ID/unitrade-backend:latest']
+  
+  # Deploy container image to Cloud Run
+  - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk'
+    entrypoint: gcloud
+    args:
+      - 'run'
+      - 'deploy'
+      - 'unitrade-backend'
+      - '--image'
+      - 'gcr.io/$PROJECT_ID/unitrade-backend:$SHORT_SHA'
+      - '--region'
+      - 'europe-west1'
+      - '--platform'
+      - 'managed'
+      - '--allow-unauthenticated'
+      - '--add-cloudsql-instances'
+      - '${_CLOUD_SQL_CONNECTION}'
+      - '--service-account'
+      - '${_SERVICE_ACCOUNT}'
+      - '--set-env-vars'
+      - 'USE_POSTGRES=True,USE_GCS=True,GS_BUCKET_NAME=${_GS_BUCKET_NAME},DEBUG=False'
+      - '--set-secrets'
+      - 'DJANGO_SECRET_KEY=django-secret-key:latest,DB_PASSWORD=db-password:latest,EMAIL_HOST_PASSWORD=email-password:latest'
+      - '--memory'
+      - '512Mi'
+      - '--cpu'
+      - '1'
+      - '--port'
+      - '8080'
+
+images:
+  - 'gcr.io/$PROJECT_ID/unitrade-backend:$SHORT_SHA'
+  - 'gcr.io/$PROJECT_ID/unitrade-backend:latest'
+
+options:
+  machineType: 'E2_HIGHCPU_8'
+  logging: CLOUD_LOGGING_ONLY
+
+substitutions:
+  _CLOUD_SQL_CONNECTION: 'PROJECT_ID:europe-west1:unitrade-db'
+  _SERVICE_ACCOUNT: 'unitrade-sa@PROJECT_ID.iam.gserviceaccount.com'
+  _GS_BUCKET_NAME: 'unitradegh-media'
+
+
